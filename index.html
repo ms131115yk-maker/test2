@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>オクラ栽培マネージャー</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --green-50: #EAF3DE;
+    --green-100: #C0DD97;
+    --green-400: #639922;
+    --green-600: #3B6D11;
+    --green-800: #27500A;
+    --amber-50: #FAEEDA;
+    --amber-400: #BA7517;
+    --amber-600: #854F0B;
+    --blue-50: #E6F1FB;
+    --blue-400: #378ADD;
+    --blue-600: #185FA5;
+    --red-50: #FCEBEB;
+    --red-600: #A32D2D;
+    --teal: #1D9E75;
+    --teal-dark: #0F6E56;
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface2: #f1efe8;
+    --border: rgba(0,0,0,0.1);
+    --text: #1a1a18;
+    --text2: #5f5e5a;
+    --text3: #888780;
+    --radius: 10px;
+    --radius-lg: 14px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18;
+      --surface: #2c2c2a;
+      --surface2: #232321;
+      --border: rgba(255,255,255,0.1);
+      --text: #f1efe8;
+      --text2: #b4b2a9;
+      --text3: #888780;
+    }
+  }
+
+  body {
+    font-family: -apple-system, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .app-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  .app-title { font-size: 17px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 8px; }
+  .app-title .dot { width: 10px; height: 10px; background: var(--teal); border-radius: 50%; }
+
+  .save-badge { font-size: 12px; color: var(--teal); background: #EAF3DE; padding: 3px 10px; border-radius: 20px; }
+
+  .container { max-width: 720px; margin: 0 auto; padding: 1.5rem 1rem; }
+
+  .tabs { display: flex; gap: 0; margin-bottom: 1.5rem; background: var(--surface2); border-radius: var(--radius); padding: 4px; }
+  .tab { flex: 1; padding: 8px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; background: none; color: var(--text2); border-radius: 7px; transition: all 0.15s; }
+  .tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; }
+  .stat-card .label { font-size: 11px; color: var(--text3); margin-bottom: 4px; letter-spacing: 0.03em; }
+  .stat-card .value { font-size: 26px; font-weight: 600; color: var(--text); line-height: 1; }
+  .stat-card .sub { font-size: 12px; color: var(--text3); margin-top: 4px; }
+  .progress-wrap { height: 4px; background: var(--surface2); border-radius: 2px; margin-top: 10px; }
+  .progress { height: 4px; background: var(--teal); border-radius: 2px; transition: width 0.4s; }
+
+  .date-row { display: flex; align-items: center; gap: 12px; margin-bottom: 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; }
+  .date-row label { font-size: 13px; color: var(--text2); white-space: nowrap; }
+  .date-row input { border: none; background: none; font-size: 14px; font-weight: 500; color: var(--text); outline: none; cursor: pointer; flex: 1; }
+
+  .tip { background: var(--surface); border-left: 3px solid var(--teal); padding: 12px 16px; border-radius: 0 var(--radius) var(--radius) 0; margin-bottom: 1.5rem; font-size: 13px; color: var(--text2); line-height: 1.7; }
+
+  .section-label { font-size: 11px; font-weight: 600; color: var(--text3); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 10px; }
+
+  .timeline { display: flex; flex-direction: column; }
+  .phase-row { display: flex; gap: 0; }
+  .phase-left { width: 80px; flex-shrink: 0; padding: 14px 10px 14px 0; text-align: right; }
+  .phase-left .pname { font-size: 12px; font-weight: 600; color: var(--text2); }
+  .phase-left .pdate { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .phase-spine { width: 24px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
+  .phase-spine .line { width: 1px; background: var(--border); flex: 1; }
+  .phase-spine .node { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; margin: 4px 0; }
+  .phase-body { flex: 1; padding: 12px 0 16px 12px; border-bottom: 1px solid var(--border); }
+  .phase-row:last-child .phase-body { border-bottom: none; }
+  .phase-task { font-size: 14px; font-weight: 500; color: var(--text); }
+  .phase-desc { font-size: 12px; color: var(--text2); margin-top: 4px; line-height: 1.6; }
+  .phase-tags { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .tag { font-size: 11px; padding: 2px 9px; border-radius: 20px; font-weight: 500; }
+  .t-green { background: var(--green-50); color: var(--green-600); }
+  .t-amber { background: var(--amber-50); color: var(--amber-600); }
+  .t-blue { background: var(--blue-50); color: var(--blue-600); }
+  .t-red { background: var(--red-50); color: var(--red-600); }
+  .node-green { background: var(--teal); }
+  .node-amber { background: #BA7517; }
+  .node-blue { background: #378ADD; }
+  .node-gray { background: var(--text3); }
+  .phase-current .phase-body { background: var(--surface); border-radius: var(--radius); padding: 12px; border: 1px solid var(--teal) !important; margin-left: -4px; }
+  .current-badge { display: inline-block; font-size: 10px; background: var(--teal); color: white; padding: 1px 7px; border-radius: 20px; margin-left: 6px; vertical-align: middle; }
+
+  .log-form { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1.5rem; }
+  .log-form h3 { font-size: 14px; font-weight: 600; margin-bottom: 14px; color: var(--text); }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group label { font-size: 12px; color: var(--text2); font-weight: 500; }
+  .form-group input, .form-group select, .form-group textarea {
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px;
+    font-size: 13px; background: var(--bg); color: var(--text); outline: none;
+    font-family: inherit; transition: border-color 0.15s;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--teal); }
+  .form-group textarea { height: 80px; resize: vertical; }
+  .btn { padding: 9px 20px; font-size: 13px; border-radius: var(--radius); cursor: pointer; border: 1px solid var(--border); background: none; color: var(--text); font-family: inherit; font-weight: 500; transition: all 0.15s; }
+  .btn:hover { background: var(--surface2); }
+  .btn-primary { background: var(--teal); color: white; border-color: var(--teal); }
+  .btn-primary:hover { background: var(--teal-dark); border-color: var(--teal-dark); }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+
+  .log-list { display: flex; flex-direction: column; gap: 8px; }
+  .log-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; }
+  .log-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .log-date { font-size: 12px; color: var(--text3); }
+  .log-note { font-size: 13px; color: var(--text); line-height: 1.6; }
+  .log-meta { display: flex; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
+  .log-meta span { font-size: 12px; color: var(--text2); }
+  .log-delete { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 16px; padding: 0 4px; line-height: 1; }
+  .log-delete:hover { color: var(--red-600); }
+  .empty { font-size: 13px; color: var(--text3); padding: 2rem 0; text-align: center; }
+
+  .check-list { display: flex; flex-direction: column; gap: 0; }
+  .check-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .check-item:last-child { border-bottom: none; }
+  .check-item input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--teal); cursor: pointer; flex-shrink: 0; }
+  .check-text { flex: 1; }
+  .check-text .main { font-size: 13px; color: var(--text); }
+  .check-text .sub { font-size: 11px; color: var(--text3); margin-top: 1px; }
+  .check-item.done .check-text .main { text-decoration: line-through; color: var(--text3); }
+
+  .harvest-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1.5rem; }
+  .harvest-section h3 { font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+  .harvest-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .harvest-stat { text-align: center; padding: 12px; background: var(--surface2); border-radius: var(--radius); }
+  .harvest-stat .hval { font-size: 24px; font-weight: 600; color: var(--teal); }
+  .harvest-stat .hlabel { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  @media (max-width: 500px) {
+    .cards { grid-template-columns: 1fr 1fr; }
+    .cards .stat-card:last-child { grid-column: span 2; }
+    .form-grid { grid-template-columns: 1fr; }
+    .harvest-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <div class="app-title"><div class="dot"></div>オクラ栽培マネージャー</div>
+  <span class="save-badge" id="save-badge">保存済み</span>
+</div>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('timeline')">タイムライン</button>
+    <button class="tab" onclick="switchTab('log')">栽培記録</button>
+    <button class="tab" onclick="switchTab('check')">週次チェック</button>
+    <button class="tab" onclick="switchTab('harvest')">収穫記録</button>
+  </div>
+
+  <!-- タイムライン -->
+  <div id="timeline" class="section active">
+    <div class="cards">
+      <div class="stat-card">
+        <div class="label">播種から</div>
+        <div class="value" id="days-since">—</div>
+        <div class="sub">日目</div>
+        <div class="progress-wrap"><div class="progress" id="grow-progress" style="width:0%"></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="label">収穫まで</div>
+        <div class="value" id="days-harvest">—</div>
+        <div class="sub" id="harvest-sub">日</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">現フェーズ</div>
+        <div class="value" style="font-size:16px;line-height:1.3;" id="cur-phase">未設定</div>
+        <div class="sub" id="cur-sub">播種日を入力</div>
+      </div>
+    </div>
+
+    <div class="date-row">
+      <label>播種日</label>
+      <input type="date" id="sow-date" onchange="onSowChange()">
+    </div>
+
+    <div class="tip" id="tip">沖縄でのオクラ栽培は4〜8月が最適。気温25〜30°Cで最もよく育ちます。梅雨時期は排水に注意。</div>
+
+    <div class="section-label">栽培フェーズ</div>
+    <div class="timeline" id="timeline-phases"></div>
+  </div>
+
+  <!-- 栽培記録 -->
+  <div id="log" class="section">
+    <div class="log-form">
+      <h3>記録を追加</h3>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>日付</label>
+          <input type="date" id="log-date">
+        </div>
+        <div class="form-group">
+          <label>フェーズ</label>
+          <select id="log-phase">
+            <option>土づくり</option><option>播種</option><option>発芽</option>
+            <option>間引き</option><option>開花</option><option>収穫</option><option>その他</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>気温 (°C)</label>
+          <input type="number" id="log-temp" placeholder="例: 28">
+        </div>
+        <div class="form-group">
+          <label>天気</label>
+          <select id="log-weather">
+            <option>晴れ</option><option>曇り</option><option>雨</option><option>強風</option><option>台風</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:14px;">
+        <label>メモ</label>
+        <textarea id="log-note" placeholder="生育状況・作業内容・気づいたことなど..."></textarea>
+      </div>
+      <button class="btn btn-primary" onclick="addLog()">保存する</button>
+    </div>
+    <div class="section-label">記録一覧 (<span id="log-count">0</span>件)</div>
+    <div class="log-list" id="log-list"></div>
+  </div>
+
+  <!-- 週次チェック -->
+  <div id="check" class="section">
+    <div class="section-label">週次チェックリスト</div>
+    <div class="check-list" id="check-list"></div>
+    <div style="margin-top:1rem;display:flex;gap:8px;">
+      <button class="btn btn-sm" onclick="resetChecks()">リセット</button>
+    </div>
+  </div>
+
+  <!-- 収穫記録 -->
+  <div id="harvest" class="section">
+    <div class="harvest-section">
+      <h3>収穫サマリー</h3>
+      <div class="harvest-grid">
+        <div class="harvest-stat">
+          <div class="hval" id="total-harvest">0</div>
+          <div class="hlabel">累計収穫量 (本)</div>
+        </div>
+        <div class="harvest-stat">
+          <div class="hval" id="harvest-days">0</div>
+          <div class="hlabel">収穫日数</div>
+        </div>
+      </div>
+    </div>
+    <div class="log-form">
+      <h3>収穫を記録</h3>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>日付</label>
+          <input type="date" id="h-date">
+        </div>
+        <div class="form-group">
+          <label>収穫量 (本)</label>
+          <input type="number" id="h-count" placeholder="例: 12">
+        </div>
+        <div class="form-group">
+          <label>平均サイズ (cm)</label>
+          <input type="number" id="h-size" placeholder="例: 7" step="0.5">
+        </div>
+        <div class="form-group">
+          <label>品質</label>
+          <select id="h-quality">
+            <option>優良</option><option>良</option><option>可</option><option>廃棄</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:14px;">
+        <label>メモ</label>
+        <textarea id="h-note" placeholder="収穫時の状況など..."></textarea>
+      </div>
+      <button class="btn btn-primary" onclick="addHarvest()">保存する</button>
+    </div>
+    <div class="section-label">収穫ログ (<span id="h-count-label">0</span>件)</div>
+    <div class="log-list" id="harvest-list"></div>
+  </div>
+</div>
+
+<script>
+const PHASES = [
+  { key:'soil', name:'土づくり', offset:-14, task:'土壌改良・元肥投入', desc:'pH 6.0〜6.5に調整。堆肥・苦土石灰を投入。深耕30cm。', tags:[{t:'pH調整',c:'t-green'},{t:'堆肥',c:'t-amber'}], node:'node-green' },
+  { key:'sow',  name:'播種',    offset:0,   task:'種まき',           desc:'株間30〜40cm、条間60cm。1穴3粒まき。覆土1〜2cm。',   tags:[{t:'株間40cm',c:'t-amber'},{t:'1穴3粒',c:'t-green'}], node:'node-amber' },
+  { key:'germ', name:'発芽',    offset:7,   task:'発芽・1回目間引き', desc:'本葉1〜2枚で2本立てに間引き。土寄せを軽く行う。',    tags:[{t:'確認',c:'t-blue'}], node:'node-green' },
+  { key:'thin', name:'間引き',  offset:21,  task:'2回目間引き・追肥', desc:'本葉3〜4枚で1本立て。化成肥料を株元10cmに施用。',    tags:[{t:'追肥',c:'t-amber'},{t:'1本立て',c:'t-green'}], node:'node-green' },
+  { key:'flow', name:'開花',    offset:45,  task:'開花・追肥2回目',  desc:'黄色い花が咲いたら追肥。水分管理を徹底。アブラムシに注意。', tags:[{t:'害虫注意',c:'t-red'},{t:'追肥',c:'t-amber'},{t:'水管理',c:'t-blue'}], node:'node-amber' },
+  { key:'harv', name:'収穫',    offset:60,  task:'収穫開始',         desc:'莢長6〜8cmで収穫。収穫が遅れると固くなる。毎日または1日おきに収穫。', tags:[{t:'6〜8cm',c:'t-blue'},{t:'毎日収穫',c:'t-green'}], node:'node-blue' },
+];
+
+const CHECKS = [
+  { id:'c1', text:'水やり（土が乾いたら）', cat:'水管理' },
+  { id:'c2', text:'葉の色・形の確認', cat:'生育確認' },
+  { id:'c3', text:'害虫チェック（アブラムシ・カメムシ）', cat:'病害虫' },
+  { id:'c4', text:'雑草除去', cat:'管理' },
+  { id:'c5', text:'収穫サイズ確認（6〜8cm）', cat:'収穫' },
+  { id:'c6', text:'追肥タイミング確認', cat:'施肥' },
+  { id:'c7', text:'排水状態の確認', cat:'水管理' },
+  { id:'c8', text:'支柱・誘引の確認', cat:'管理' },
+];
+
+const TIPS = [
+  '沖縄でのオクラ栽培は4〜8月が最適。気温25〜30°Cで最もよく育ちます。梅雨時期は排水に注意。',
+  '発芽まで土の乾燥を防ぎましょう。朝夕の水やりが効果的です。',
+  '本葉が出たら間引きのタイミング。株間を確保して風通しよく。',
+  '成長が早い時期です。週1回の追肥と害虫チェックを欠かさずに。',
+  '開花期は水分と肥料が重要。花が落ちる場合は気温・水分を確認。',
+  '収穫のピーク！莢が6〜8cmになったら早めに収穫してください。',
+];
+
+let state = {
+  sowDate: '',
+  logs: [],
+  harvests: [],
+  checks: {},
+};
+
+function loadState() {
+  try {
+    const s = localStorage.getItem('okra_app');
+    if (s) state = JSON.parse(s);
+  } catch(e) {}
+}
+
+function saveState() {
+  localStorage.setItem('okra_app', JSON.stringify(state));
+  const b = document.getElementById('save-badge');
+  b.textContent = '保存済み ✓';
+  setTimeout(() => { b.textContent = '自動保存'; }, 1500);
+}
+
+function addDays(dateStr, days) {
+  const d = new Date(dateStr);
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+function fmt(d) { return `${d.getMonth()+1}/${d.getDate()}`; }
+
+function onSowChange() {
+  state.sowDate = document.getElementById('sow-date').value;
+  saveState();
+  updateDashboard();
+  renderPhases();
+}
+
+function updateDashboard() {
+  if (!state.sowDate) return;
+  const sow = new Date(state.sowDate);
+  const today = new Date(); today.setHours(0,0,0,0);
+  const diff = Math.floor((today - sow) / 86400000);
+  const pct = Math.min(100, Math.max(0, Math.round(diff / 120 * 100)));
+
+  document.getElementById('days-since').textContent = diff >= 0 ? diff : 0;
+  document.getElementById('grow-progress').style.width = pct + '%';
+
+  const harvestDate = addDays(state.sowDate, 60);
+  const dth = Math.floor((harvestDate - today) / 86400000);
+  document.getElementById('days-harvest').textContent = dth > 0 ? dth : '—';
+  document.getElementById('harvest-sub').textContent = dth > 0 ? '日後' : '収穫中';
+
+  let phase = '未設定', sub = '';
+  if (diff >= 60) { phase = '収穫期'; sub = '毎日チェックを'; }
+  else if (diff >= 45) { phase = '開花期'; sub = '水・追肥に注意'; }
+  else if (diff >= 21) { phase = '成長期'; sub = '間引き・追肥'; }
+  else if (diff >= 7)  { phase = '発芽期'; sub = '乾燥に注意'; }
+  else if (diff >= 0)  { phase = '播種済み'; sub = '発芽待ち'; }
+  else { phase = '準備中'; sub = '播種前'; }
+  document.getElementById('cur-phase').textContent = phase;
+  document.getElementById('cur-sub').textContent = sub;
+
+  const tipIdx = diff < 0 ? 0 : diff < 7 ? 1 : diff < 21 ? 2 : diff < 45 ? 3 : diff < 60 ? 4 : 5;
+  document.getElementById('tip').textContent = TIPS[tipIdx];
+}
+
+function getCurrentPhaseKey() {
+  if (!state.sowDate) return null;
+  const diff = Math.floor((new Date() - new Date(state.sowDate)) / 86400000);
+  if (diff >= 60) return 'harv';
+  if (diff >= 45) return 'flow';
+  if (diff >= 21) return 'thin';
+  if (diff >= 7)  return 'germ';
+  if (diff >= 0)  return 'sow';
+  return 'soil';
+}
+
+function renderPhases() {
+  const cur = getCurrentPhaseKey();
+  const el = document.getElementById('timeline-phases');
+  el.innerHTML = PHASES.map(p => {
+    const dateStr = state.sowDate ? fmt(addDays(state.sowDate, p.offset)) : (p.offset === 0 ? '播種日' : `播種${p.offset>=0?'+':''}${p.offset}日`);
+    const isCur = p.key === cur;
+    return `
+      <div class="phase-row ${isCur ? 'phase-current' : ''}">
+        <div class="phase-left">
+          <div class="pname">${p.name}</div>
+          <div class="pdate">${dateStr}</div>
+        </div>
+        <div class="phase-spine">
+          <div class="line"></div>
+          <div class="node ${p.node}"></div>
+          <div class="line"></div>
+        </div>
+        <div class="phase-body">
+          <div class="phase-task">${p.task}${isCur ? '<span class="current-badge">現在</span>' : ''}</div>
+          <div class="phase-desc">${p.desc}</div>
+          <div class="phase-tags">${p.tags.map(t=>`<span class="tag ${t.c}">${t.t}</span>`).join('')}</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function addLog() {
+  const date = document.getElementById('log-date').value;
+  const note = document.getElementById('log-note').value.trim();
+  if (!date || !note) { alert('日付とメモを入力してください'); return; }
+  state.logs.unshift({
+    id: Date.now(),
+    date,
+    phase: document.getElementById('log-phase').value,
+    temp: document.getElementById('log-temp').value,
+    weather: document.getElementById('log-weather').value,
+    note,
+  });
+  saveState();
+  renderLogs();
+  document.getElementById('log-note').value = '';
+  document.getElementById('log-temp').value = '';
+}
+
+const phaseColor = {'土づくり':'t-amber','播種':'t-amber','発芽':'t-green','間引き':'t-green','開花':'t-amber','収穫':'t-blue','その他':'t-blue'};
+
+function renderLogs() {
+  const el = document.getElementById('log-list');
+  document.getElementById('log-count').textContent = state.logs.length;
+  if (!state.logs.length) { el.innerHTML = '<div class="empty">まだ記録がありません</div>'; return; }
+  el.innerHTML = state.logs.map(l => `
+    <div class="log-item">
+      <div class="log-header">
+        <span class="log-date">${l.date}</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="tag ${phaseColor[l.phase]||'t-blue'}">${l.phase}</span>
+          <button class="log-delete" onclick="deleteLog(${l.id})">×</button>
+        </div>
+      </div>
+      <div class="log-note">${l.note}</div>
+      <div class="log-meta">
+        ${l.temp ? `<span>🌡 ${l.temp}°C</span>` : ''}
+        <span>${l.weather}</span>
+      </div>
+    </div>`).join('');
+}
+
+function deleteLog(id) {
+  if (!confirm('この記録を削除しますか？')) return;
+  state.logs = state.logs.filter(l => l.id !== id);
+  saveState(); renderLogs();
+}
+
+function renderChecks() {
+  document.getElementById('check-list').innerHTML = CHECKS.map(c => `
+    <div class="check-item ${state.checks[c.id] ? 'done' : ''}">
+      <input type="checkbox" id="${c.id}" ${state.checks[c.id]?'checked':''} onchange="toggleCheck('${c.id}')">
+      <div class="check-text">
+        <div class="main">${c.text}</div>
+        <div class="sub">${c.cat}</div>
+      </div>
+    </div>`).join('');
+}
+
+function toggleCheck(id) { state.checks[id] = !state.checks[id]; saveState(); renderChecks(); }
+function resetChecks() { state.checks = {}; saveState(); renderChecks(); }
+
+function addHarvest() {
+  const date = document.getElementById('h-date').value;
+  const count = document.getElementById('h-count').value;
+  if (!date || !count) { alert('日付と収穫量を入力してください'); return; }
+  state.harvests.unshift({
+    id: Date.now(),
+    date,
+    count: parseInt(count),
+    size: document.getElementById('h-size').value,
+    quality: document.getElementById('h-quality').value,
+    note: document.getElementById('h-note').value,
+  });
+  saveState(); renderHarvests();
+  document.getElementById('h-count').value = '';
+  document.getElementById('h-size').value = '';
+  document.getElementById('h-note').value = '';
+}
+
+function deleteHarvest(id) {
+  if (!confirm('この記録を削除しますか？')) return;
+  state.harvests = state.harvests.filter(h => h.id !== id);
+  saveState(); renderHarvests();
+}
+
+function renderHarvests() {
+  const total = state.harvests.reduce((s,h) => s + h.count, 0);
+  document.getElementById('total-harvest').textContent = total;
+  document.getElementById('harvest-days').textContent = state.harvests.length;
+  document.getElementById('h-count-label').textContent = state.harvests.length;
+  const el = document.getElementById('harvest-list');
+  if (!state.harvests.length) { el.innerHTML = '<div class="empty">まだ収穫記録がありません</div>'; return; }
+  el.innerHTML = state.harvests.map(h => `
+    <div class="log-item">
+      <div class="log-header">
+        <span class="log-date">${h.date}</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="tag t-green">${h.quality}</span>
+          <button class="log-delete" onclick="deleteHarvest(${h.id})">×</button>
+        </div>
+      </div>
+      <div class="log-note" style="font-size:15px;font-weight:600;">${h.count}本${h.size ? ` · 平均${h.size}cm` : ''}</div>
+      ${h.note ? `<div class="log-meta"><span>${h.note}</span></div>` : ''}
+    </div>`).join('');
+}
+
+function switchTab(id) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ['timeline','log','check','harvest'][i] === id));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// 初期化
+loadState();
+const today = new Date().toISOString().split('T')[0];
+document.getElementById('log-date').value = today;
+document.getElementById('h-date').value = today;
+if (state.sowDate) document.getElementById('sow-date').value = state.sowDate;
+updateDashboard();
+renderPhases();
+renderLogs();
+renderChecks();
+renderHarvests();
+document.getElementById('save-badge').textContent = '自動保存';
+</script>
+</body>
+</html>
